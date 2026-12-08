@@ -33,6 +33,33 @@ export function field(value, label, max, required = true) {
   return normalized;
 }
 
+export function prescriptionData(value) {
+  if (typeof value === 'string') value = { medications: [], instructions: value };
+  if (!value || !Array.isArray(value.medications) || value.medications.length > 12) {
+    throw new ClinicError('Escribe las indicaciones de la receta en el campo de texto.');
+  }
+  function text(input, label, max, required = false) {
+    if (input === undefined && !required) return '';
+    if (typeof input !== 'string' || input.trim().length > max || (required && !input.trim())) {
+      throw new ClinicError(`${label}: ingresa un valor válido de hasta ${max} caracteres.`);
+    }
+    return input.trim();
+  }
+  const medications = value.medications.map((medication, index) => {
+    const suffix = ` del medicamento ${index + 1}`;
+    return {
+      name: text(medication?.name, `Nombre${suffix}`, 160, true),
+      dose: text(medication?.dose, `Dosis${suffix}`, 120, true),
+      frequency: text(medication?.frequency, `Frecuencia${suffix}`, 120, true),
+      route: text(medication?.route, `Vía${suffix}`, 120),
+      duration: text(medication?.duration, `Duración${suffix}`, 120)
+    };
+  });
+  const instructions = text(value.instructions, 'Indicaciones escritas', 4000);
+  if (!medications.length && !instructions) throw new ClinicError('Escribe las indicaciones de la receta.');
+  return { medications, instructions };
+}
+
 export function date(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     throw new ClinicError('Selecciona una fecha válida.');

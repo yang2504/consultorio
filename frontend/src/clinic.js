@@ -21,19 +21,18 @@ export const roles = {
 };
 
 export const clinical = user => ['administrador', 'medico'].includes(user.role);
-export const clock = minutes => String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
-export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/La_Paz' });
+export const clinicDay = value => new Date(value).toLocaleDateString('sv-SE', { timeZone: 'America/La_Paz' });
+export const today = () => clinicDay(Date.now());
 export const localDate = day => new Date(day + 'T12:00:00');
 export const dateKey = date => date.toLocaleDateString('sv-SE');
 export const longDate = day => new Intl.DateTimeFormat('es-BO', { dateStyle: 'long' }).format(localDate(day));
 export const eventIcon = kind => ['laboratorio', 'tomografia'].includes(kind) ? specialties[kind].icon : CalendarDays;
-export const patientCode = id => 'PAC-' + String(id).padStart(4, '0');
 
 export const visitTypes = { primera: 'Primera consulta', reconsulta: 'Reconsulta' };
 export const visitLabel = item => visitTypes[item.visit_type] ?? 'Consulta';
 export const normalizeSearch = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleUpperCase('es').trim();
 export function matchesPatient(patient, query) {
-  const text = normalizeSearch([patient.name ?? patient.patient, patient.document ?? patient.patient_document, patient.id && patientCode(patient.id)].join(' '));
+  const text = normalizeSearch([patient.name ?? patient.patient, patient.document ?? patient.patient_document].join(' '));
   return normalizeSearch(query).split(/\s+/).every(term => text.includes(term));
 }
 export function patientAge(patient) {

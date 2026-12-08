@@ -6,7 +6,7 @@ Sistema local para un consultorio con un médico. La agenda distingue primera co
 
 1. Extrae todo el ZIP en una carpeta.
 2. Abre `Demostracion.cmd` para recorrer la aplicación con datos ficticios en memoria. Cierra esa ventana antes de abrir el modo persistente.
-3. Abre `Iniciar-Consultorio.cmd` para el modo persistente. La primera vez, copia el código mostrado en la consola y crea la cuenta principal del consultorio. Esa cuenta permite agendar y registrar atención. En **Configuración** puedes crear accesos para recepción y el médico. Al configurar un perfil Médico, será el profesional predeterminado para las nuevas citas.
+3. Abre `Iniciar-Consultorio.cmd` para el modo persistente. La primera vez, copia el código mostrado en la consola y crea la cuenta principal del consultorio. Esa cuenta permite agendar y registrar atención. Si la base ya tiene una cuenta de médico, se conserva como la predeterminada para las nuevas citas.
 4. Mantén abierta la consola mientras usas el sistema en `http://127.0.0.1:4317`. Los datos persistentes se guardan en `%LOCALAPPDATA%\ConsultorioLocal\consultorio.sqlite`.
 
 El ZIP incluye Node.js, dependencias de ejecución y la interfaz compilada. El navegador se conecta solo a la máquina local. Puedes descargar una copia desde **Configuración**. Para restaurarla, cierra el servidor, conserva aparte la carpeta de datos anterior completa y coloca el archivo descargado como `consultorio.sqlite` en una carpeta de datos vacía antes de volver a iniciar. Conserva las copias en almacenamiento protegido.
@@ -21,7 +21,7 @@ El paquete no lleva base de datos, usuarios ni pacientes. La base vacía se crea
 
 ## Aplicación nativa para Mac
 
-El paquete `Consultorio-macOS-arm64-App-v0.3.1.zip` contiene **Consultorio.app**, con icono y menú propio. Abre el navegador, inicia el servidor sin Terminal y lo detiene desde **Consultorio → Salir de Consultorio**. La primera configuración muestra un código en una ventana nativa y lo copia al portapapeles. Usa la misma base de datos que la versión `.command`. Antes de cambiar, detén la instancia antigua con Control+C.
+El paquete `Consultorio-macOS-arm64-App-v0.3.2.zip` contiene **Consultorio.app**, con icono y menú propio. Abre el navegador, inicia el servidor sin Terminal y lo detiene desde **Consultorio → Salir de Consultorio**. La primera configuración muestra un código en una ventana nativa y lo copia al portapapeles. Para actualizar, cierra la app anterior y reemplázala por la app extraída del ZIP. La nueva versión usa la misma base de datos local.
 
 La app se compila en macOS con `npm run package:macos:app` o mediante el workflow manual **macOS App** de GitHub Actions. Requiere Xcode Command Line Tools solo en la máquina que compila; la Mac de destino no necesita herramientas adicionales. El bundle usa una firma ad-hoc para mantener su integridad; no tiene certificado Developer ID ni notarización de Apple. El workflow verifica la firma después de extraer el ZIP, ejecuta el binario nativo y prueba el runtime ARM64 con base vacía, configuración de la cuenta y apagado limpio. La apertura gráfica y los avisos de Gatekeeper deben comprobarse en la Mac de destino.
 
@@ -43,10 +43,11 @@ backend/src/server.js      Composición y arranque
 
 - Registro de pacientes desde Inicio o dentro de una nueva cita, con carnet, edad y teléfono. La edad se guarda junto a la fecha de registro para poder actualizarla. Los registros anteriores con fecha de nacimiento siguen mostrando su edad calculada.
 - Búsqueda por carnet, nombres y apellidos, combinando palabras e ignorando mayúsculas y tildes. Nombres, carnets, usuarios y textos clínicos se guardan en mayúsculas. Las contraseñas conservan su escritura.
-- Tipo de consulta editable, con sugerencia de reconsulta cuando el paciente ya tiene una cita vigente en su agenda. Las citas anteriores se mantienen sin clasificación hasta que se editen.
+- Clasificación automática de consultas según el expediente del paciente. Las citas nuevas se programan por fecha, sin asignarles un horario.
 - Registro de atención con contenido clínico y diagnóstico, filtros del historial por tipo de consulta y diagnóstico, y desglose administrativo de primeras consultas y reconsultas.
-- Calendario mensual, semanal y diario con la fecha de hoy resaltada. En mes y semana, cada casilla muestra hasta dos citas y un enlace al resto. Desde la agenda del día se puede abrir cada cita o crear una nueva. El minicalendario del formulario indica cruces por paciente, profesional, técnico o sala. El sistema usa una sala lógica por especialidad.
-- Expediente con antecedentes, consultas, diagnósticos, órdenes, resultados e informes vinculables a una cita. Puedes cargar imágenes diagnósticas desde una cita o elegir una de las citas del paciente desde su expediente. La cita determina el paciente y la especialidad. Cada carga admite hasta cuatro archivos JPG o PNG de 5 MB cada uno.
+- Calendario mensual, semanal y diario con los pacientes registrados y las citas de cada fecha. En mes y semana, cada casilla muestra hasta dos elementos y permite abrir la actividad del día completa.
+- Expediente con tarjetas de registros y filtro por fecha. Cada tarjeta abre el detalle de la atención. La receta se escribe en un solo campo y se puede guardar, imprimir o reimprimir desde el expediente.
+- Carga de imágenes diagnósticas y PDF desde el expediente aunque el paciente no tenga citas. Al cargar desde una cita se conserva su vínculo. Cada carga admite hasta cuatro archivos JPG, PNG o PDF de 5 MB cada uno.
 - Pantalla por especialidad y asignación de estudios confirmados a técnicos. Los informes se imprimen o se guardan como PDF mediante el navegador.
 - Reportes administrativos por especialidad y profesional. Perfiles de administración, medicina, recepción y técnica, contraseñas con scrypt, sesiones de ocho horas, auditoría local y copias manuales.
 

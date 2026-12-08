@@ -4,9 +4,7 @@ import { createClinic } from '../application/clinic.js';
 export function seedDemo(store) {
   const clinic = createClinic(store);
   const password = randomBytes(24).toString('hex');
-  const admin = clinic.setup({ name: 'Administración', username: 'admin', password });
-  const id = clinic.addStaff(admin, { name: 'Dr. Teeddy Cuiza Vera', username: 'teeddy', password, role: 'medico' });
-  const doctor = store.staffById(id);
+  const doctor = clinic.setup({ name: 'Dr. Teeddy Cuiza Vera', username: 'teeddy', password });
   const names = ['Sofía Álvarez', 'Diego Flores', 'Camila Rojas', 'Mateo Vargas', 'Valentina Pérez', 'Bruno Mendoza'];
   const patients = names.map((name, index) => clinic.savePatient(doctor, {
     name, document: 'DEMO-' + (101 + index), age: 36, phone: ''
@@ -21,7 +19,7 @@ export function seedDemo(store) {
   sample.forEach(([day, specialty, start], index) => {
     const patientId = patients[index % patients.length];
     const appointmentId = clinic.saveAppointment(doctor, {
-      patientId, professionalId: id, specialty, day: month + '-' + String(day).padStart(2, '0'), start, duration: 30,
+      patientId, specialty, day: month + '-' + String(day).padStart(2, '0'), start, duration: 30,
       visitType: index < 6 ? 'primera' : 'reconsulta'
     });
     if (index === 0) {

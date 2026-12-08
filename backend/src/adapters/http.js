@@ -7,29 +7,30 @@ import { ClinicError } from '../domain/clinic.js';
 
 const cookieName = 'consultorio_sid';
 const sessionDuration = 8 * 60 * 60 * 1000;
-const maxImageBytes = 5 * 1024 * 1024;
+const maxFileBytes = 5 * 1024 * 1024;
 const signatures = {
   'image/png': Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-  'image/jpeg': Buffer.from([255, 216, 255])
+  'image/jpeg': Buffer.from([255, 216, 255]),
+  'application/pdf': Buffer.from('%PDF-')
 };
 
-function image(input) {
+function attachment(input) {
   const signature = input && Object.hasOwn(signatures, input.mime) && signatures[input.mime];
-  if (!signature) throw new ClinicError('Adjunta imágenes JPG o PNG de hasta 5 MB por archivo.');
-  const validData = typeof input.data === 'string' && input.data.length <= Math.ceil(maxImageBytes / 3) * 4;
-  if (!validData) throw new ClinicError('Adjunta imágenes JPG o PNG de hasta 5 MB por archivo.');
+  const validData = typeof input?.data === 'string' && input.data.length <= Math.ceil(maxFileBytes / 3) * 4;
+  if (!signature || !validData) throw new ClinicError('Adjunta archivos JPG, PNG o PDF de hasta 5 MB cada uno.');
   const data = Buffer.from(input.data, 'base64');
-  if (data.length > maxImageBytes || !data.subarray(0, signature.length).equals(signature)) {
-    throw new ClinicError('El archivo no coincide con el formato de imagen seleccionado.');
+  if (data.length > maxFileBytes) throw new ClinicError('Cada archivo debe pesar como máximo 5 MB.');
+  if (!data.subarray(0, signature.length).equals(signature)) {
+    throw new ClinicError('El archivo no coincide con el formato indicado.');
   }
   const name = typeof input.name === 'string' ? input.name.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 150) : '';
-  return { name: name || 'imagen', mime: input.mime, data };
+  return { name: name || (input.mime === 'application/pdf' ? 'documento.pdf' : 'imagen'), mime: input.mime, data };
 }
 
-function images(body) {
+function files(body) {
   const attachments = body.images ?? (body.image ? [body.image] : []);
-  if (!Array.isArray(attachments) || attachments.length > 4) throw new ClinicError('Adjunta hasta cuatro imágenes por estudio.');
-  return attachments.map(image);
+  if (!Array.isArray(attachments) || attachments.length > 4) throw new ClinicError('Adjunta hasta cuatro archivos por estudio.');
+  return attachments.map(attachment);
 }
 
 function recordId(value) {
@@ -127,10 +128,12 @@ export function createHttp(clinic, { publicPath, setupCode, demoUser = null, por
   app.get('/api/history/:id', (req, res) => res.json(clinic.history(req.actor, recordId(req.params.id))));
   app.post('/api/entries', express.json({ limit: '28mb' }), (req, res) => {
     const body = req.body ?? {};
-    res.status(201).json({ id: clinic.addEntry(req.actor, body, images(body)) });
+    res.status(201).json(clinic.addEntry(req.actor, body, files(body)));
   });
+  app.put('/api/entries/:id', (req, res) => res.json(clinic.updateEntry(req.actor, recordId(req.params.id), req.body ?? {})));
   app.get('/api/attachments/:id', (req, res) => {
     const file = clinic.attachment(req.actor, recordId(req.params.id));
+    if (file.mime === 'application/pdf') res.attachment(file.name);
     res.type(file.mime).send(Buffer.from(file.data));
   });
   app.get('/api/staff', (req, res) => res.json(clinic.staff(req.actor)));

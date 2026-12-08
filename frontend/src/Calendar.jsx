@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, List, Plus } from 'lucide-react';
-import { clock, dateKey, eventIcon, localDate, longDate, specialties, statuses, today, visitLabel } from './clinic.js';
+import { CalendarDays, ChevronLeft, ChevronRight, List, Plus, UserPlus } from 'lucide-react';
+import { dateKey, eventIcon, localDate, longDate, specialties, statuses, today, visitLabel } from './clinic.js';
 import { monthDays, monthLabel, moveDay, weekdays } from './DatePicker.jsx';
 
-export function Calendar({ appointments, canSchedule, openAppointment, openDay, createAppointment, createPatient, go }) {
+const count = (length, singular, plural) => length + ' ' + (length === 1 ? singular : plural);
+
+export function Calendar({ appointments, patients, canSchedule, openAppointment, openDay, openPatient, createPatient, createAppointment, go }) {
   const [selected, setSelected] = useState(today);
   const [view, setView] = useState('Mes');
   const active = localDate(selected);
@@ -13,6 +15,7 @@ export function Calendar({ appointments, canSchedule, openAppointment, openDay, 
   const title = view === 'Día' ? longDate(selected) : monthLabel(selected);
   const visible = appointments.filter(appointment => appointment.status !== 'cancelada');
   const dayCount = visible.filter(appointment => appointment.day === selected).length;
+  const newCount = patients.filter(patient => patient.registered_day === selected).length;
   const currentDay = today();
   const compact = view !== 'Día';
 
@@ -30,7 +33,7 @@ export function Calendar({ appointments, canSchedule, openAppointment, openDay, 
   }
 
   return <>
-    <section className="calendar panel" aria-label="Calendario de citas">
+    <section className="calendar panel" aria-label="Calendario del consultorio">
       <header className="calendar-toolbar">
         <div className="calendar-heading"><CalendarDays size={28} /><h2>Calendario</h2></div>
         <div className="calendar-period">
@@ -43,8 +46,8 @@ export function Calendar({ appointments, canSchedule, openAppointment, openDay, 
             {['Mes', 'Semana', 'Día'].map(item => <button key={item} aria-pressed={item === view} onClick={() => setView(item)}>{item}</button>)}
           </div>
           <button className="secondary calendar-today" onClick={() => setSelected(currentDay)}>Hoy</button>
-          {canSchedule && <button className="secondary" onClick={createPatient}><Plus size={17} /> Nuevo paciente</button>}
-          {canSchedule && <button className="primary" onClick={() => createAppointment(selected)}><Plus size={19} /> Nueva cita</button>}
+          {canSchedule && <button className="secondary" onClick={createPatient}><UserPlus size={18} /> Nuevo paciente</button>}
+          {canSchedule && <button className="primary" onClick={() => createAppointment(selected)}><Plus size={18} /> Nueva cita</button>}
         </div>
       </header>
       <div className="calendar-scroll">
@@ -53,7 +56,9 @@ export function Calendar({ appointments, canSchedule, openAppointment, openDay, 
           {days.map(day => {
             const current = localDate(day);
             const events = visible.filter(event => event.day === day);
-            const hidden = compact ? Math.max(0, events.length - 2) : 0;
+            const registrations = patients.filter(patient => patient.registered_day === day);
+            const total = registrations.length + events.length;
+            const hidden = compact ? Math.max(0, total - 2) : 0;
             return <div key={day} className={'calendar-day' + (day === selected ? ' selected-day' : '') + (day === currentDay ? ' current-day' : '') + (current.getMonth() !== active.getMonth() ? ' outside-month' : '') + (current.getDay() === 0 ? ' sunday' : '')}>
               <div className="day-controls">
                 <button className="day-number" onClick={() => showDay(day)} aria-haspopup="dialog"
@@ -61,27 +66,29 @@ export function Calendar({ appointments, canSchedule, openAppointment, openDay, 
                   aria-current={day === currentDay ? 'date' : undefined}>
                   <span>{current.getDate()}</span>{day === currentDay && <small>Hoy</small>}
                 </button>
-                {canSchedule && <button className="day-add" aria-label={'Programar cita el ' + longDate(day)} onClick={() => {
-                  setSelected(day);
-                  createAppointment(day);
-                }}><Plus size={15} /></button>}
+                {canSchedule && <button type="button" className="day-add" aria-haspopup="dialog"
+                  aria-label={'Programar cita el ' + longDate(day)} onClick={() => { setSelected(day); createAppointment(day); }}><Plus size={15} /></button>}
               </div>
-              {(compact ? events.slice(0, 2) : events).map(event => {
+              {(compact ? registrations.slice(0, 2) : registrations).map(patient =>
+                <button className="event patient-registration" key={'patient-' + patient.id}
+                  onClick={() => openPatient ? openPatient(patient.id) : showDay(day)} title={'Paciente registrado: ' + patient.name}>
+                  <UserPlus size={14} /><span>{patient.name}</span>{!compact && <small>Paciente registrado</small>}
+                </button>)}
+              {(compact ? events.slice(0, Math.max(0, 2 - registrations.length)) : events).map(event => {
                 const Icon = eventIcon(event.specialty);
-                return <button className={'event ' + event.specialty} key={event.id} onClick={() => openAppointment(event)} title={event.patient + ' · ' + specialties[event.specialty].name + ' · ' + clock(event.start)}>
-                  <Icon size={14} /><span>{visitLabel(event)}</span><time>{clock(event.start)}</time>
-                  {view === 'Día' && <small>{event.patient} · {event.professional}</small>}
+                return <button className={'event ' + event.specialty} key={'appointment-' + event.id} onClick={() => openAppointment(event)} title={event.patient + ' · ' + visitLabel(event)}>
+                  <Icon size={14} /><span>{event.patient}</span>{!compact && <small>{visitLabel(event)}</small>}
                 </button>;
               })}
               {hidden > 0 && <button className="event event-more" aria-haspopup="dialog" onClick={() => showDay(day)}
-                aria-label={'Ver las ' + events.length + ' citas del ' + longDate(day)}><List size={14} /><span>+{hidden} más</span></button>}
-              {view === 'Día' && !events.length && <div className="empty">No hay citas para este día.</div>}
+                aria-label={'Ver toda la actividad del ' + longDate(day)}><List size={14} /><span>+{hidden} más</span></button>}
+              {!compact && !total && <div className="empty">No hay pacientes registrados ni citas para este día.</div>}
             </div>;
           })}
         </div>
       </div>
       <footer className="calendar-selection">
-        <div aria-live="polite"><strong>{longDate(selected)}</strong><span>{dayCount === 0 ? 'Sin citas' : dayCount === 1 ? '1 cita' : dayCount + ' citas'}</span></div>
+        <div aria-live="polite"><strong>{longDate(selected)}</strong><span>{count(newCount, 'paciente registrado', 'pacientes registrados')} · {count(dayCount, 'cita', 'citas')}</span></div>
         <button className="text-button" aria-haspopup="dialog" onClick={() => showDay(selected)}>Ver agenda del día <ChevronRight size={16} /></button>
       </footer>
     </section>
@@ -95,17 +102,25 @@ export function Calendar({ appointments, canSchedule, openAppointment, openDay, 
   </>;
 }
 
-export function DayAgenda({ day, appointments, open, create }) {
+export function DayAgenda({ day, appointments, patients, open, openPatient, create }) {
   const booked = appointments.filter(item => item.day === day && item.status !== 'cancelada');
-  return <section className="day-agenda" aria-label="Citas del día">
-    <header><div><strong>{longDate(day)}</strong><small>{booked.length} {booked.length === 1 ? 'cita' : 'citas'}</small></div>
+  const registered = patients.filter(patient => patient.registered_day === day);
+  return <section className="day-agenda" aria-label="Actividad del día">
+    <header><div><strong>{longDate(day)}</strong><small>{count(registered.length, 'paciente registrado', 'pacientes registrados')} · {count(booked.length, 'cita', 'citas')}</small></div>
       {create && <button type="button" className="primary" onClick={create}><Plus size={18} /> Nueva cita</button>}
     </header>
-    {booked.length === 0 && <p className="empty">No hay citas programadas para este día.</p>}
+    {registered.length > 0 && <>
+      <h3>Pacientes registrados</h3>
+      <ul>{registered.map(patient => <li className="registered-patient" key={patient.id}>
+        <strong>{patient.name}</strong>{openPatient && <button type="button" className="text-button" onClick={() => openPatient(patient.id)}>Ver expediente <ChevronRight size={16} /></button>}
+      </li>)}</ul>
+    </>}
+    {!booked.length && !registered.length && <p className="empty">No hay actividad registrada para este día.</p>}
+    {booked.length > 0 && <h3>Citas</h3>}
     {booked.length > 0 && <ul>{booked.map(item => {
       const Icon = eventIcon(item.specialty);
       return <li key={item.id}><button type="button" className="day-appointment" onClick={() => open(item)}>
-        <span className={'agenda-time ' + item.specialty}><Icon size={16} /><time>{clock(item.start)}</time></span>
+        <span className={'agenda-time ' + item.specialty}><Icon size={16} /></span>
         <span className="agenda-patient"><strong>{item.patient}</strong><small>{visitLabel(item)}{item.specialty !== 'consulta' && ' · ' + specialties[item.specialty].name}</small></span>
         <span className={'status ' + item.status}>{statuses[item.status]}</span><ChevronRight size={18} className="day-chevron" />
       </button></li>;

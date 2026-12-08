@@ -1,8 +1,9 @@
 CONSULTORIO PARA MAC M1 — APLICACIÓN
 
-1. Cierra la versión anterior: pulsa Control+C en su ventana de Terminal.
-2. Extrae todo el ZIP y abre Consultorio.app con doble clic.
-   Puedes mover Consultorio.app a Aplicaciones o Documentos y añadirla al Dock.
+1. Cierra la versión anterior desde Consultorio > Salir de Consultorio.
+   Si la abriste desde Terminal, pulsa Control+C en esa ventana.
+2. Extrae el ZIP. Si ya tienes Consultorio.app en Aplicaciones o Documentos,
+   reemplázala por la versión extraída. Abre la app nueva con doble clic.
 3. El sistema se abre en el navegador. No necesitas mantener Terminal abierto.
 4. Si ya creaste tu cuenta en esta Mac, inicia sesión con esas credenciales.
    Si es la primera vez, una ventana muestra y copia el código de configuración.

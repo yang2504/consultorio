@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Activity, BarChart3, Bell, CalendarDays, ChevronDown, ChevronRight, FolderOpen, House, Layers3, LogOut, Menu, Settings, UserRound, Users, X } from 'lucide-react';
-import { clinical, clock, roles, specialties, today, visitLabel } from './clinic.js';
+import { clinical, roles, specialties, today, visitLabel } from './clinic.js';
 import { Form } from './Forms.jsx';
 import { api } from './api.js';
 
@@ -76,7 +76,7 @@ export function Shell({ user, demo, route, go, logout, children, appointments, o
             <span className="avatar"><UserRound size={23} /></span><span className="profile-name"><strong>{user.name}</strong><small>{roles[user.role]}</small></span><ChevronDown size={16} />
           </button>
           {popover === 'agenda' && <div className="popover panel"><h3>Agenda de hoy</h3>{sameDay.map(a => <button key={a.id} className="text-button" onClick={() => { setPopover(''); openAppointment(a); }}>
-            <Activity size={15} /> {clock(a.start)} · {visitLabel(a)} · {a.patient}
+            <Activity size={15} /> {visitLabel(a)} · {a.patient}
           </button>)}{!sameDay.length && <p className="muted">No hay citas pendientes para hoy.</p>}</div>}
           {popover === 'perfil' && <div className="popover panel"><h3>{user.name}</h3><p className="muted">{roles[user.role]}</p><button className="text-button" onClick={logout}><LogOut size={17} /> Cerrar sesión</button></div>}
         </div>

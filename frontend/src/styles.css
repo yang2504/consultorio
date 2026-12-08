@@ -144,6 +144,10 @@ svg { flex-shrink: 0; }
 .page-heading h2 { font-size: 26px; letter-spacing: -.55px; }
 .page-heading p { margin-top: 4px; color: var(--muted); }
 .filters, .row-actions { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+.pagination { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; justify-content: flex-end; }
+.pagination span { color: var(--muted); font-size: 14px; text-align: center; min-width: 100px; }
+.pagination button:disabled { cursor: default; }
+.pagination-start { scroll-margin-top: 16px; }
 .search { display: flex; width: min(100%, 365px); align-items: center; gap: 8px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); }
 .search input { border: 0; outline-offset: 0; width: 100%; padding: 10px 0; }
 table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 14px; }
@@ -162,7 +166,18 @@ td small { display: block; margin-top: 3px; color: var(--muted); }
 .workspace-error { margin-bottom: 12px; }
 .back { justify-self: start; }
 .history-list, .clinical-entry { display: grid; gap: 12px; }
-.clinical-entry { border: 1px solid var(--line); padding: 16px; border-radius: 12px; }
+.history-cards { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 12px; padding: 0; margin: 0; }
+.history-card { position: relative; display: grid; align-content: start; gap: 8px; width: 100%; height: 100%; padding: 15px 38px 15px 15px; text-align: left; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: inherit; overflow-wrap: anywhere; }
+.history-card:hover { border-color: var(--blue); background: #f7faff; }
+.history-card-date { display: flex; align-items: center; gap: 7px; color: var(--blue); font-size: 13px; }
+.history-card small { color: var(--muted); }
+.history-card-arrow { position: absolute; top: calc(50% - 9px); right: 12px; color: var(--blue); }
+.clinical-detail > .status, .clinical-detail > .text-button { justify-self: start; }
+.clinical-detail-meta, .clinical-detail-block, .history-study { display: grid; gap: 8px; }
+.clinical-detail-block { border-top: 1px solid var(--line); padding-top: 14px; }
+.clinical-detail-block > p { max-width: 75ch; }
+.clinical-detail-block h3 { font-size: 17px; }
+.history-study + .history-study { padding-top: 10px; }
 .entry-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .clinical-entry small { color: var(--muted); }
 .clinical-entry p, .print-report > p:last-child { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
@@ -186,8 +201,11 @@ td small { display: block; margin-top: 3px; color: var(--muted); }
 .study-detail dd { margin: 0 0 3px; }
 .study-detail p { white-space: pre-wrap; font-size: 14px; line-height: 1.45; }
 .study-thumbnails { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 115px), 1fr)); align-self: start; gap: 8px; }
-.study-thumbnails button { border: 1px solid var(--line); border-radius: 9px; background: #f9fbfe; color: #244a79; padding: 0; overflow: hidden; text-align: left; min-width: 0; }
-.study-thumbnails button:hover { border-color: #91b5e8; background: #edf5ff; }
+.study-thumbnails button, .history-study-file { border: 1px solid var(--line); border-radius: 9px; background: #f9fbfe; color: #244a79; padding: 0; overflow: hidden; text-align: left; min-width: 0; }
+.study-thumbnails button:hover, .history-study-file:hover { border-color: #91b5e8; background: #edf5ff; }
+.history-study-file { text-decoration: none; max-width: 165px; }
+.pdf-attachment > span:first-child { font-weight: 650; background: #eef3fb; }
+.pdf-attachment > span:first-child svg:last-child { margin-left: auto; }
 .study-thumbnails img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #13233c; }
 .study-thumbnails span { display: flex; align-items: center; gap: 5px; padding: 7px; font-size: 12px; overflow-wrap: anywhere; }
 .image-dialog { width: min(880px, calc(100% - 24px)); }
@@ -212,10 +230,12 @@ dialog { color: inherit; background: white; border: 1px solid var(--line); borde
 dialog::backdrop { background: #0e203d66; }
 .dialog-header { display: flex; justify-content: space-between; align-items: center; gap: 9px; margin-bottom: 15px; }
 .dialog-header h2 { font-size: 22px; }
+.clinical-history-dialog { width: min(940px, calc(100% - 24px)); padding: clamp(16px, 3vw, 30px); }
+.clinical-history-dialog .dialog-header h2 { min-width: 0; overflow-wrap: anywhere; }
 .form, .form fieldset { display: grid; gap: 13px; }
 .form fieldset { margin: 0; min-width: 0; padding: 0; border: 0; }
 .form label { display: grid; gap: 5px; color: #304965; font-size: 14px; font-weight: 650; min-width: 0; }
-.form input, .form select, .form textarea, .filters > select, .filters > input, .page-heading > input {
+.form input, .form select, .form textarea, .filters > select, .filters > input, .history-date-filter input, .page-heading > input {
   min-width: 0; min-height: 40px; border: 1px solid #d7e2ef; border-radius: 8px; padding: 8px 10px; color: #142b4c; background: #fff;
 }
 .form input[type="file"] { font-size: 13px; }
@@ -223,8 +243,13 @@ dialog::backdrop { background: #0e203d66; }
 .form-row { display: flex; gap: 10px; flex-wrap: wrap; }
 .form-row > * { flex: 1 1 125px; }
 .form-submit { justify-self: end; }
+.history-prescription { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+.history-prescription h4 { margin: 0; font-size: 16px; }
+.prescription-text ol { margin: 0; padding-inline-start: 1.5em; }
+.prescription-text li + li, .prescription-text ol + div { margin-top: 10px; }
+.prescription-text p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.prescription-text li { overflow-wrap: anywhere; }
 .appointment-dialog { width: min(675px, calc(100% - 24px)); }
-.schedule-fields { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 .mini-calendar { padding: 8px; border: 1px solid var(--line); border-radius: 10px; }
 .mini-month, .mini-footer { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
 .calendar-period h3::first-letter, .mini-month strong::first-letter { text-transform: uppercase; }
@@ -236,25 +261,22 @@ dialog::backdrop { background: #0e203d66; }
 .mini-days button.mini-outside { color: var(--muted); background: #f4f7fb; }
 .mini-days button[aria-current="date"] { border-color: #8fb7ee; }
 .mini-days button[aria-pressed="true"] { background: var(--blue); color: white; }
-.mini-days i, .mini-footer i { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #a13b28; }
-.mini-days i { position: absolute; bottom: 3px; left: calc(50% - 2.5px); }
 .mini-days button[aria-pressed="true"] i { background: #ffd9b4; }
-.mini-footer span { font-size: 11px; color: var(--muted); }
+.mini-footer { justify-content: flex-end; }
 .mini-footer button { font-size: 12px; }
-.schedule-time { display: grid; gap: 10px; }
 .date-summary { display: grid; gap: 3px; background: #f3f7fd; border-radius: 8px; padding: 9px 11px; }
 .date-summary small { color: var(--muted); }
 .date-summary strong { font-size: 14px; }
-.slot-feedback { padding: 8px 10px; border-radius: 8px; background: #eef6ff; color: #174b83; font-size: 13px; }
-.slot-feedback.conflict { background: #fff1ec; color: #872e1e; }
 .day-controls, .calendar-selection, .calendar-selection > div { display: flex; align-items: center; justify-content: space-between; gap: 7px; }
 .day-controls { min-height: 29px; }
+.day-add { display: grid; place-items: center; width: 25px; height: 25px; padding: 0; border: 0; border-radius: 6px; background: #edf5ff; color: #1457a9; }
+.day-add:hover, .day-add:focus-visible { background: #dbeaff; }
 .day-number { display: flex; align-items: center; gap: 5px; text-align: left; flex: 1; }
 .day-number[aria-current="date"] { color: #164d91; }
 .day-number[aria-current="date"] > span { display: grid; place-items: center; min-width: 23px; height: 23px; border-radius: 7px; color: #fff; background: var(--blue); font-size: 13px; }
 .day-number small { font-size: 10px; line-height: 1; }
-.day-add { display: grid; place-items: center; width: 25px; height: 25px; padding: 0; border: 0; border-radius: 6px; background: #edf5ff; color: #1457a9; }
-.day-add:hover, .day-add:focus-visible { background: #dbeaff; }
+.patient-registration { background: #e9f4f0; color: #214f43; }
+.registered-patient { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
 .calendar-selection { padding-top: 9px; flex-wrap: wrap; color: #244a79; }
 .calendar-selection span { color: var(--muted); font-size: 13px; }
 .calendar-today { min-width: 49px; padding-inline: 8px; }
@@ -280,8 +302,10 @@ dialog::backdrop { background: #0e203d66; }
 .clinical-diagnosis { padding: 10px 12px; background: #f1f6fd; border-radius: 8px; }
 .clinical-diagnosis p { margin-top: 5px; }
 .filters > label { display: grid; gap: 5px; }
+.history-date-filter { align-items: end; }
 .filters > label select { min-height: 40px; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
 .form input:not([type="password"]):not([type="file"]):not([type="search"]), .form textarea { text-transform: uppercase; }
+.form .prescription-fields textarea { text-transform: none; }
 .dialog-back { margin: -5px 0 12px; }
 .day-agenda { display: grid; gap: 12px; }
 .day-agenda > header { display: flex; align-items: center; justify-content: space-between; gap: 9px; flex-wrap: wrap; }
@@ -336,7 +360,7 @@ dialog::backdrop { background: #0e203d66; }
 @media (max-width: 520px) {
   .day-appointment { grid-template-columns: auto 1fr auto; }
   .day-chevron { display: none; }
-  .schedule-fields, .study-row { grid-template-columns: 1fr; }
+  .study-row { grid-template-columns: 1fr; }
   .mini-days button { min-height: 38px; }
   .calendar-selection .text-button { padding-left: 0; }
   .greeting h1 { font-size: 17px; letter-spacing: -.25px; }
@@ -362,4 +386,6 @@ dialog::backdrop { background: #0e203d66; }
   .print-report dl { display: grid; grid-template-columns: 34mm 1fr; gap: 3mm; margin-bottom: 9mm; }
   .print-report dt { font-weight: bold; }
   .print-report dd { margin: 0; }
+  .print-report .prescription-text li { break-inside: avoid; }
+  .prescription-signature { width: 58mm; margin-top: 25mm; border-top: 1px solid; padding-top: 2mm; text-align: center; break-inside: avoid; }
 }

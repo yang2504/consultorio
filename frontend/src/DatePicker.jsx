@@ -21,7 +21,7 @@ export function monthDays(day) {
 
 export const monthLabel = day => new Intl.DateTimeFormat('es-BO', { month: 'long', year: 'numeric' }).format(localDate(day));
 
-export function DatePicker({ value, onChange, appointments, isAvailable }) {
+export function DatePicker({ value, onChange }) {
   const [month, setMonth] = useState(value);
   const [cursor, setCursor] = useState(value);
   const grid = useRef(null);
@@ -60,16 +60,15 @@ export function DatePicker({ value, onChange, appointments, isAvailable }) {
       {weekdays.map(day => <small key={day} aria-hidden="true">{day}</small>)}
       {monthDays(month).map(day => {
         const outside = !day.startsWith(month.slice(0, 7));
-        const occupied = !outside && appointments.some(item => item.day === day && !isAvailable(item, day));
         return <button key={day} type="button" data-day={day} tabIndex={day === cursor ? 0 : -1}
           className={outside ? 'mini-outside' : undefined} aria-current={day === currentDay ? 'date' : undefined}
-          aria-pressed={day === value} aria-label={longDate(day) + (occupied ? ', horario en conflicto' : '')}
+          aria-pressed={day === value} aria-label={longDate(day)}
           onClick={() => choose(day)} onKeyDown={event => keyboard(event, day)}>
-          <span>{Number(day.slice(-2))}</span>{occupied && <i aria-hidden="true" />}
+          <span>{Number(day.slice(-2))}</span>
         </button>;
       })}
     </div>
-    <div className="mini-footer"><span><i /> Cruce a la hora indicada</span>
+    <div className="mini-footer">
       <button type="button" className="text-button" onClick={() => choose(currentDay)}>Ir a hoy</button>
     </div>
   </div>;

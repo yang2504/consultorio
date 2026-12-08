@@ -37,6 +37,10 @@ test('consultorio único, edad, mayúsculas y diagnóstico vinculado', () => {
     assert.equal(store.patient(id).document, 'ABC-123');
     assert.equal(store.patient(id).age, 30);
     assert.equal(store.patient(id).birth_date, '');
+    assert.equal(store.patient(id).registered_day, new Date().toLocaleDateString('sv-SE', { timeZone: 'America/La_Paz' }));
+    const registration = store.patient(id).registered_day;
+    clinic.savePatient(actor, { name: 'Sofía Pérez', document: 'ABC-123', age: '31' }, id);
+    assert.equal(store.patient(id).registered_day, registration);
     assert.throws(() => clinic.savePatient(actor, { name: 'SOFÍA', document: 'ABC-123', age: 30 }), /ya existe/);
     assert.throws(() => clinic.savePatient(actor, { name: 'SOFÍA', document: 'OTRO', age: -1 }), /edad/);
     const appointmentId = clinic.saveAppointment(actor, { patientId: id, day: '2026-11-19', start: '09:00', duration: 30, visitType: 'primera' });
@@ -48,8 +52,17 @@ test('consultorio único, edad, mayúsculas y diagnóstico vinculado', () => {
     assert.equal(history.entries[0].diagnosis, 'DIAGNÓSTICO DE PRUEBA');
     assert.equal(history.entries[0].visit_type, 'primera');
     assert.equal(history.appointments.length, 1);
-    clinic.saveAppointment(actor, { patientId: id, day: '2026-11-20', start: '09:00', duration: 30, visitType: 'reconsulta' });
-    assert.equal(clinic.history(actor, id).appointments[1].visit_type, 'reconsulta');
+    const dayOnly = { patientId: id, day: '2026-11-20' };
+    const followUp = clinic.saveAppointment(actor, dayOnly);
+    assert.deepEqual([store.appointment(followUp).start, store.appointment(followUp).end], [0, 1440]);
+    assert.equal(store.appointment(followUp).visit_type, 'reconsulta');
+    const other = clinic.savePatient(actor, { name: 'Otro paciente', document: 'DEF-456', age: '31' });
+    assert.doesNotThrow(() => clinic.saveAppointment(actor, { ...dayOnly, patientId: other }));
+    const instructions = 'Indicación escrita\nSegunda línea';
+    clinic.addEntry(actor, { patientId: id, title: 'Seguimiento', prescription: { medications: [], instructions } });
+    const latest = clinic.history(actor, id).entries[0];
+    assert.equal(latest.visit_type, 'reconsulta');
+    assert.equal(latest.prescription.instructions, instructions);
   } finally { store.close(); }
 });
 
@@ -64,13 +77,15 @@ test('migra la estructura anterior conservando citas, imágenes e historial', ()
       INSERT INTO patients VALUES (1,'Sofía Pérez','abc-123','1990-05-10','');
       INSERT INTO appointments (id,patient_id,professional_id,specialty,day,start,end) VALUES (1,1,1,'ecografia','2026-11-12',540,570);
       INSERT INTO entries (id,patient_id,appointment_id,author_id,kind,title,body) VALUES (1,1,1,1,'Resultado','Ecografía','Estudio anterior');
-      INSERT INTO attachments VALUES (1,1,'eco.png','image/png',x'89504e47');`);
+      INSERT INTO attachments VALUES (1,1,'eco.png','image/png',x'89504e47');
+      INSERT INTO audit (actor_id,action,entity_id,created_at) VALUES (1,'alta_paciente',1,'2026-11-13T02:00:00.000Z');`);
     legacy.close();
     for (let attempt = 0; attempt < 2; attempt++) {
       const store = openStore(path);
       try {
         assert.equal(store.patient(1).name, 'SOFÍA PÉREZ');
         assert.equal(store.patient(1).birth_date, '1990-05-10');
+        assert.equal(store.patient(1).registered_day, '2026-11-12');
         assert.equal(store.appointment(1).visit_type, null);
         assert.equal(store.entries(1)[0].appointment_id, 1);
         assert.equal(store.attachments(1)[0].name, 'eco.png');

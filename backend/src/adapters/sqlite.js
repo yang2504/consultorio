@@ -24,6 +24,13 @@ export function openStore(path) {
       db.exec('ALTER TABLE patients ADD COLUMN age INTEGER CHECK(age BETWEEN 0 AND 130)');
       db.exec('ALTER TABLE patients ADD COLUMN age_recorded TEXT');
     }
+    if (!patientColumns.some(column => column.name === 'registered_day')) {
+      db.exec(`ALTER TABLE patients ADD COLUMN registered_day TEXT;
+        UPDATE patients SET registered_day = (
+          SELECT date(MIN(a.created_at), '-4 hours') FROM audit a
+          WHERE a.action = 'alta_paciente' AND a.entity_id = patients.id
+        )`);
+    }
     const appointmentColumns = db.prepare('PRAGMA table_info(appointments)').all();
     if (!appointmentColumns.some(column => column.name === 'visit_type')) {
       db.exec("ALTER TABLE appointments ADD COLUMN visit_type TEXT CHECK(visit_type IN ('primera','reconsulta'))");
@@ -38,6 +45,18 @@ export function openStore(path) {
     }
     if (!columns.some(column => column.name === 'study_date')) {
       db.exec('ALTER TABLE entries ADD COLUMN study_date TEXT');
+    }
+    if (!columns.some(column => column.name === 'prescription')) {
+      db.exec('ALTER TABLE entries ADD COLUMN prescription TEXT CHECK(prescription IS NULL OR json_valid(prescription))');
+    }
+    if (!columns.some(column => column.name === 'visit_type')) {
+      db.exec("ALTER TABLE entries ADD COLUMN visit_type TEXT CHECK(visit_type IN ('primera','reconsulta'))");
+    }
+    if (!columns.some(column => column.name === 'history_entry_id')) {
+      db.exec('ALTER TABLE entries ADD COLUMN history_entry_id INTEGER REFERENCES entries(id)');
+    }
+    if (!columns.some(column => column.name === 'updated_at')) {
+      db.exec('ALTER TABLE entries ADD COLUMN updated_at TEXT');
     }
     for (const [table, fields] of [['patients', ['name', 'document', 'phone']], ['staff', ['name', 'username']], ['entries', ['title', 'body', 'diagnosis']]]) {
       const rows = db.prepare('SELECT * FROM ' + table).all();
@@ -77,8 +96,8 @@ export function openStore(path) {
     },
     countStaff: () => get('SELECT count(*) AS count FROM staff').count,
     staff: () => all(`SELECT ${staffColumns} FROM staff ORDER BY name`),
-    professionals: () => all(`SELECT id, name FROM staff WHERE role = 'medico'
-      OR (role='administrador' AND NOT EXISTS(SELECT 1 FROM staff WHERE role='medico')) ORDER BY id LIMIT 1`),
+    professional: () => get(`SELECT id FROM staff WHERE role IN ('medico', 'administrador')
+      ORDER BY role = 'medico' DESC, id LIMIT 1`),
     technicians: () => all("SELECT id, name FROM staff WHERE role = 'tecnico' ORDER BY name"),
     staffById: id => get(`SELECT ${staffColumns} FROM staff WHERE id = ?`, id),
     staffByUsername: username => get('SELECT * FROM staff WHERE username = ?', username),
@@ -87,7 +106,7 @@ export function openStore(path) {
     ),
     patients: () => all('SELECT * FROM patients ORDER BY name'),
     patient: id => get('SELECT * FROM patients WHERE id = ?', id),
-    addPatient: (...data) => write('INSERT INTO patients (name, document, birth_date, phone, age, age_recorded) VALUES (?, ?, ?, ?, ?, ?)', ...data),
+    addPatient: (...data) => write('INSERT INTO patients (name, document, birth_date, phone, age, age_recorded, registered_day) VALUES (?, ?, ?, ?, ?, ?, ?)', ...data),
     updatePatient: (id, ...data) => run(
       'UPDATE patients SET name = ?, document = ?, birth_date = ?, phone = ?, age = ?, age_recorded = ? WHERE id = ?', ...data, id
     ),
@@ -95,7 +114,7 @@ export function openStore(path) {
     appointment: id => get(`${appointmentColumns} WHERE a.id = ?`, id),
     conflicts: (patient, professional, technician, kind, day, start, end, exclude) => get(`SELECT id FROM appointments
       WHERE day = ? AND (patient_id = ? OR professional_id = ? OR technician_id = ? OR specialty = ?)
-      AND status <> 'cancelada' AND start < ? AND end > ? AND id <> ?`, day, patient, professional, technician, kind, end, start, exclude),
+      AND status <> 'cancelada' AND NOT (start = 0 AND end = 1440) AND start < ? AND end > ? AND id <> ?`, day, patient, professional, technician, kind, end, start, exclude),
     addAppointment: (...data) => write(
       'INSERT INTO appointments (patient_id, professional_id, specialty, day, start, end, technician_id, visit_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', ...data
     ),
@@ -103,15 +122,20 @@ export function openStore(path) {
       'UPDATE appointments SET patient_id=?, professional_id=?, specialty=?, day=?, start=?, end=?, technician_id=?, visit_type=? WHERE id=?', ...data, id
     ),
     setStatus: (id, status) => run('UPDATE appointments SET status = ? WHERE id = ?', status, id),
-    entries: patient => all(`SELECT e.*, s.name AS author,
-      COALESCE(a.specialty, e.study_specialty) AS specialty, COALESCE(e.study_date, a.day) AS study_day,
-      a.day AS appointment_day, a.start AS appointment_start, a.visit_type
+    hasHistory: patient => Boolean(get('SELECT 1 FROM entries WHERE patient_id=? LIMIT 1', patient)),
+    entries: patient => all(`SELECT e.*, s.name AS author, a.visit_type AS appointment_visit_type,
+      COALESCE(e.study_specialty, a.specialty) AS specialty,
+      COALESCE(e.study_date, CASE WHEN e.history_entry_id IS NULL THEN a.day END) AS study_day,
+      a.day AS appointment_day, h.title AS history_title, h.created_at AS history_created_at
       FROM entries e JOIN staff s ON s.id=e.author_id LEFT JOIN appointments a ON a.id=e.appointment_id
+      LEFT JOIN entries h ON h.id=e.history_entry_id
       WHERE e.patient_id=? ORDER BY e.id DESC`, patient),
     entry: id => get('SELECT * FROM entries WHERE id = ?', id),
     addEntry: (...data) => write(`INSERT INTO entries
-      (patient_id, appointment_id, author_id, kind, title, body, study_specialty, study_date, diagnosis)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, ...data),
+      (patient_id, appointment_id, author_id, kind, title, body, study_specialty, study_date, diagnosis, prescription, visit_type, history_entry_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, ...data),
+    updateEntry: (id, title, body, prescription) => run(`UPDATE entries SET title=?, body=?, prescription=?,
+      updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?`, title, body, prescription, id),
     attachments: entry => all('SELECT id, name, mime FROM attachments WHERE entry_id = ?', entry),
     attachment: id => get('SELECT * FROM attachments WHERE id = ?', id),
     addAttachment: (...data) => write('INSERT INTO attachments (entry_id, name, mime, data) VALUES (?, ?, ?, ?)', ...data),
